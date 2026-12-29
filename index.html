@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Фоторобот чудища</title>
+<meta name="claude:search" content="Спокойная игра для детей: один игрок видит на экране чудище и описывает его словами, остальные рисуют на бумаге, потом сравнивают. Есть таймер, самоцветы и режим для телевизора.">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600&family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#142b4a;--paper:#fffdf5;--sky:#bfeaf0;--sun:#ffcb45;--coral:#ff6b5e;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;color:var(--ink);font:400 17px/1.45 Rubik,system-ui,sans-serif;background:linear-gradient(#ffffff80 2px,transparent 2px) 0 0/34px 34px,linear-gradient(90deg,#ffffff80 2px,transparent 2px) 0 0/34px 34px,var(--sky)}
+main{max-width:1500px;margin:auto;padding:16px;display:grid;gap:18px}
+.sheet{background:var(--paper);border:4px solid var(--ink);border-radius:18px;box-shadow:8px 9px 0 var(--ink);padding:14px;transform:rotate(-1deg)}
+.sheet svg{display:block;width:100%;max-height:52vh}
+.panel{display:flex;flex-direction:column;gap:14px;justify-content:center;text-align:center}
+h1,h2{font-family:Unbounded,Rubik,sans-serif;line-height:1.15}
+h1{font-size:clamp(26px,6vw,42px)}h2{font-size:clamp(22px,4.5vw,36px)}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+button{font:600 1em Rubik,system-ui,sans-serif;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:14px;padding:.65em 1.1em;box-shadow:4px 4px 0 var(--ink);cursor:pointer}
+button.main{background:var(--sun);font-size:1.25em}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+button:focus-visible{outline:5px solid var(--coral);outline-offset:4px}
+button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.time{font:800 3em Unbounded,sans-serif;font-variant-numeric:tabular-nums}
+ol,ul{text-align:left;margin:auto;padding-left:1.3em;max-width:32em}li{margin:.3em 0}
+[hidden]{display:none!important}
+body.tv{font-size:clamp(18px,1.55vw,32px);overflow:hidden}
+.tv main{max-width:none;height:100vh;padding:5vh 4vw;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr);gap:4vw;align-items:center}
+.tv .sheet svg{max-height:82vh;height:82vh}
+.tv #side{max-height:92vh;overflow:auto;padding:1vh 1vw}
+.tv h1,.tv h2{font-size:3vw}
+.tv button:focus{outline:7px solid var(--coral);outline-offset:5px;background:var(--coral)}
+</style>
+</head>
+<body>
+<main>
+<div class="sheet"><svg id="art" viewBox="0 0 400 420" role="img" aria-label="Чудище"></svg></div>
+<div id="side" class="panel">
+<section id="menu" class="panel">
+<h1>Фоторобот чудища</h1>
+<ol>
+<li>Раздайте всем бумагу и карандаши.</li>
+<li>Художники садятся спиной к экрану, рассказчик — лицом.</li>
+<li>Рассказчик описывает чудище только словами, без жестов. Художники рисуют и могут спрашивать.</li>
+<li>Потом сравните рисунки. Самый похожий получает самоцвет.</li>
+</ol>
+<p>Сколько игроков?</p>
+<div class="row" id="count"></div>
+<p>Время на рисунок</p>
+<div class="row" id="len"><button data-s="180">3 минуты</button><button data-s="120" aria-pressed="true">2 минуты</button><button data-s="75">75 секунд</button></div>
+<button class="main" id="start">Начать игру</button>
+</section>
+<section id="turn" class="panel" hidden>
+<h2 id="who"></h2>
+<p>Художники, отвернитесь! Картинка появится после нажатия.</p>
+<button class="main" id="show">Показать чудище</button>
+</section>
+<section id="draw" class="panel" hidden>
+<h2>Описывайте!</h2>
+<div class="time" id="time"></div>
+<button id="peek">Спрятать картинку</button>
+<button class="main" id="done">Все дорисовали</button>
+</section>
+<section id="check" class="panel" hidden>
+<h2>Сравниваем рисунки</h2>
+<ul id="facts"></ul>
+<p>Чей рисунок похож больше всего?</p>
+<div class="row" id="win"></div>
+</section>
+<div class="row"><button id="tv" aria-pressed="false">Режим ТВ</button><button id="home">В меню</button></div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id),B=document.body,I='#142b4a';
+const pick=a=>a[Math.random()*a.length|0];
+let n=3,secs=120,who=0,score=[],m,left,timer,hidden=false;
+const colors=[['красное','#ff6b5e'],['зелёное','#6fd36f'],['синее','#5aa9ff'],['фиолетовое','#a985f0'],['оранжевое','#ffa23a'],['розовое','#ff94c8']];
+const shapes=[['круглое','<circle cx="200" cy="230" r="115"/>'],['квадратное','<rect x="95" y="125" width="210" height="210" rx="22"/>'],['треугольное','<path d="M200 90L330 340H70Z"/>'],['высокое, как огурец','<rect x="120" y="100" width="160" height="245" rx="80"/>']];
+const horns=[['без рогов',''],['два острых рога','<path d="M140 145L105 55l75 70zM260 145l35-90-75 70z" fill="#ffe3a3"/>'],['одна антенна с шариком','<path d="M200 130V45" fill="none"/><circle cx="200" cy="40" r="18" fill="#ffcb45"/>'],['круглые ушки','<circle cx="120" cy="125" r="35"/><circle cx="280" cy="125" r="35"/>']];
+const mouths=[['улыбка','<path d="M150 270q50 45 100 0" fill="none"/>'],['зубастая пасть','<path d="M140 262h120q-15 58-60 58t-60-58z" fill="#142b4a"/><path d="M155 264l14 22 14-22M217 264l14 22 14-22" fill="#fff" stroke="none"/>'],['удивлённый круглый рот','<circle cx="200" cy="285" r="24" fill="#142b4a"/>'],['высунутый язык','<path d="M182 275v25a18 20 0 0036 0v-25" fill="#ff5d7c"/><path d="M145 272h110" fill="none"/>']];
+const marks=[['без узоров',''],['веснушки',[130,150,140,250,270,260].reduce((s,x,i)=>s+`<circle cx="${x}" cy="${[250,265,278,250,265,278][i]}" r="5" fill="#142b4a"/>`,'')],['полоски на животе','<path d="M155 325h90M165 308h70" fill="none" stroke="#fff"/>'],['звезда на лбу','<path d="M200 135l7 15 17 2-13 11 4 17-15-9-15 9 4-17-13-11 17-2z" fill="#ffcb45" stroke-width="3"/>']];
+function make(){const e=1+(Math.random()*3|0),legs=pick([2,3,4]);m={c:pick(colors),s:pick(shapes),h:pick(horns),mo:pick(mouths),k:pick(marks),e,legs,arms:pick([['руки вверх','M105 240Q45 220 45 150M295 240q60-20 60-90'],['руки вниз','M105 240Q45 270 55 335M295 240q60 30 50 95']])}}
+function paint(secret){let s=`<g stroke="${I}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">`;
+if(secret)s+='<ellipse cx="200" cy="230" rx="120" ry="135" fill="#dde8ee" stroke-dasharray="14 18"/><path d="M165 190c0-55 75-55 75-5 0 35-40 30-40 75" fill="none" stroke-width="18"/><circle cx="200" cy="305" r="6"/>';
+else{s+=`<path d="${m.arms[1]}" fill="none" stroke-width="16"/>`;
+for(let i=0;i<m.legs;i++){const x=200+(i-(m.legs-1)/2)*48;s+=`<path d="M${x} 300V390h16" fill="none" stroke-width="15"/>`}
+s+=`<g fill="${m.c[1]}">${m.h[1]}${m.s[1]}</g>`;
+for(let i=0;i<m.e;i++){const x=200+(i-(m.e-1)/2)*54;s+=`<circle cx="${x}" cy="200" r="25" fill="#fff" stroke-width="5"/><circle cx="${x}" cy="205" r="10" fill="${I}"/>`}
+s+=m.mo[1]+m.k[1]}
+$('art').innerHTML=s+'</g>'}
+function view(id){clearInterval(timer);['menu','turn','draw','check'].forEach(x=>$(x).hidden=x!=id);const b=$(id).querySelector('.main')||$(id).querySelector('button');b&&b.focus()}
+function turn(){paint(true);$('who').textContent=`Рассказывает игрок ${who+1}`;view('turn')}
+const clock=()=>$('time').textContent=`${left/60|0}:${String(left%60).padStart(2,'0')}`;
+$('show').onclick=()=>{make();paint();hidden=false;$('peek').textContent='Спрятать картинку';left=secs;clock();view('draw');timer=setInterval(()=>{left--;clock();if(left<=0)check()},1000)};
+$('peek').onclick=()=>{hidden=!hidden;paint(hidden);$('peek').textContent=hidden?'Вернуть картинку':'Спрятать картинку'};
+function check(){paint();view('check');
+$('facts').innerHTML=[`Тело ${m.c[0]}, ${m.s[0]}`,`Глаз: ${m.e}`,`Ног: ${m.legs}`,m.arms[0],`Сверху: ${m.h[0]}`,`Рот: ${m.mo[0]}`,`Узор: ${m.k[0]}`].map(t=>`<li>${t}</li>`).join('');
+$('win').innerHTML='';for(let i=0;i<n;i++){if(i==who)continue;const b=document.createElement('button');b.textContent=`Игрок ${i+1}`;b.onclick=()=>{score[i]++;const w=score[i]>=3;$('win').innerHTML=`<p>${w?`Победил игрок ${i+1}!`:'Самоцвет вручён.'}<br>Счёт: ${score.map((v,k)=>`игрок ${k+1} — ${v}`).join(', ')}</p>`;const x=document.createElement('button');x.className='main';x.textContent=w?'Играть заново':'Следующий раунд';x.onclick=()=>{if(w)score.fill(0);who=(who+1)%n;turn()};$('win').append(x);x.focus()};$('win').append(b)}
+$('win').firstChild.focus()}
+$('done').onclick=check;
+$('start').onclick=()=>{score=Array(n).fill(0);who=0;turn()};
+$('home').onclick=()=>{make();paint();view('menu')};
+const press=b=>[...b.parentNode.children].forEach(x=>x.setAttribute('aria-pressed',x==b));
+for(let i=2;i<=6;i++){const b=document.createElement('button');b.textContent=i;b.setAttribute('aria-pressed',i==n);b.onclick=()=>{n=i;press(b)};$('count').append(b)}
+[...$('len').children].forEach(b=>b.onclick=()=>{secs=+b.dataset.s;press(b)});
+$('tv').onclick=()=>{const on=B.classList.toggle('tv');$('tv').setAttribute('aria-pressed',on);try{if(on)document.documentElement.requestFullscreen?.().catch(()=>{});else if(document.fullscreenElement)document.exitFullscreen()}catch(e){}};
+addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!d||!B.classList.contains('tv'))return;e.preventDefault();const l=[...document.querySelectorAll('button')].filter(b=>b.offsetParent),i=l.indexOf(document.activeElement);l[i<0?0:(i+d+l.length)%l.length].focus();document.activeElement.scrollIntoView({block:'nearest'})});
+make();paint();
+</script>
+</body>
+</html>
